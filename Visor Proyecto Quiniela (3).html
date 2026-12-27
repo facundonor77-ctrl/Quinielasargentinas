@@ -1,0 +1,1143 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Visor Proyecto Quiniela</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #273449;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #a855f7;
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+      padding-bottom: 40px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .brand h1 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand span {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: none;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-primary:hover { background: var(--accent-hover); }
+
+    .btn-sm {
+      padding: 7px 11px;
+      font-size: 0.78rem;
+      border-radius: 8px;
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    main {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Empty state / Android file picker */
+    #emptyState {
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 32px 20px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      margin-top: 24px;
+    }
+
+    #emptyState .icon {
+      font-size: 2.5rem;
+      line-height: 1;
+    }
+
+    #emptyState h2 {
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    #emptyState p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      max-width: 440px;
+    }
+
+    #emptyState .hint {
+      font-size: 0.76rem;
+      color: var(--muted);
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      max-width: 460px;
+      text-align: left;
+    }
+
+    #errorBox {
+      display: none;
+      background: rgba(239, 68, 68, 0.14);
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.82rem;
+      max-width: 460px;
+    }
+
+    /* Filters */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* KPIs */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .kpi-grid { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+    }
+
+    .kpi-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-bottom: 4px;
+    }
+
+    .kpi-value {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .kpi-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Search */
+    .section-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .search-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.2);
+    }
+
+    .search-summary {
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    @media (min-width: 640px) {
+      .search-summary { grid-template-columns: repeat(4, 1fr); }
+    }
+
+    .mini-stat {
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .mini-stat .label { font-size: 0.7rem; color: var(--muted); }
+    .mini-stat .val { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+    .mini-stat .extra { font-size: 0.7rem; color: var(--muted); margin-top: 2px; }
+
+    .hl {
+      background: rgba(245, 158, 11, 0.25);
+      color: #fcd34d;
+      border-radius: 4px;
+      padding: 0 2px;
+    }
+
+    /* Two-column rankings */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 720px) {
+      .grid-2 { grid-template-columns: 1fr 1fr; }
+    }
+
+    .rank-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rank-item {
+      display: grid;
+      grid-template-columns: 44px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.45);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+      border-radius: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+    }
+
+    .rank-item:hover { border-color: var(--accent); }
+
+    .num-pill {
+      width: 44px;
+      height: 36px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 1rem;
+      letter-spacing: 0.04em;
+    }
+
+    .pill-hot { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+    .pill-cold { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+
+    .bar-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .bar-bg {
+      height: 7px;
+      background: #0b1220;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    .bar-hot { background: linear-gradient(90deg, #10b981, #34d399); }
+    .bar-cold { background: linear-gradient(90deg, #f59e0b, #ef4444); }
+
+    .bar-meta {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .rank-metric {
+      text-align: right;
+      font-size: 0.85rem;
+      font-weight: 700;
+    }
+
+    .rank-metric small {
+      display: block;
+      font-size: 0.7rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.8rem;
+      min-width: 520px;
+    }
+
+    th, td {
+      padding: 8px 9px;
+      text-align: left;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.65);
+      white-space: nowrap;
+    }
+
+    th {
+      background: #0f172a;
+      color: var(--muted);
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      font-weight: 600;
+    }
+
+    tr:last-child td { border-bottom: none; }
+
+    td.num-cell {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 600;
+      font-size: 0.84rem;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    .b-nac { background: rgba(59, 130, 246, 0.18); color: #93c5fd; }
+    .b-prov { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; }
+    .b-er { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+    .b-other { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; }
+
+    .muted { color: var(--muted); }
+    .hidden { display: none !important; }
+
+    footer {
+      text-align: center;
+      font-size: 0.72rem;
+      color: var(--muted);
+      padding: 6px 14px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>🎯 Visor Quiniela</h1>
+      <span id="headerSub">Sin datos cargados</span>
+    </div>
+    <button class="btn btn-sm" id="btnHeaderLoad" type="button">📂 Cargar datos</button>
+    <input type="file" id="fileInput" accept=".js,.json,.txt" class="hidden" />
+  </header>
+
+  <main>
+    <!-- Estado inicial / selector de archivo para Android content:// -->
+    <section id="emptyState">
+      <div class="icon">📊</div>
+      <h2>Cargá tus sorteos para empezar</h2>
+      <p>
+        En Android, Chrome bloquea la lectura automática de archivos locales por seguridad (<code>content://</code>).
+        Elegí tu archivo <strong>datos_quiniela.js</strong> desde la carpeta <strong>Descargas</strong> para ver todo al instante y sin internet.
+      </p>
+      <button class="btn btn-primary" id="btnEmptyLoad" type="button">📂 Elegir datos_quiniela.js</button>
+      <div id="errorBox"></div>
+      <div class="hint">
+        <strong>Tip:</strong> Si querés actualizar sorteos nuevos, ejecutá <code>proyecto_quiniela.py</code> en Pydroid 3.
+        Eso actualiza el Excel y <code>datos_quiniela.js</code> en <code>/storage/emulated/0/Download/</code>.
+      </div>
+    </section>
+
+    <!-- App principal -->
+    <div id="app" class="hidden">
+      <!-- Filtros por jurisdicción -->
+      <div class="filter-bar" id="jurFilters">
+        <button class="chip active" data-jur="Todas" type="button">Todas</button>
+        <button class="chip" data-jur="Nacional" type="button">Nacional</button>
+        <button class="chip" data-jur="Provincia" type="button">Provincia</button>
+        <button class="chip" data-jur="Entre Ríos" type="button">Entre Ríos</button>
+      </div>
+
+      <!-- KPIs -->
+      <section class="kpi-grid">
+        <div class="card">
+          <div class="kpi-label">Cabezas válidas</div>
+          <div class="kpi-value" id="kpiTotal">0</div>
+          <div class="kpi-sub" id="kpiRange">-</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Más salidor (2 cif.)</div>
+          <div class="kpi-value" id="kpiHot" style="color: var(--green);">-</div>
+          <div class="kpi-sub" id="kpiHotSub">-</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Más atrasado (2 cif.)</div>
+          <div class="kpi-value" id="kpiCold" style="color: var(--red);">-</div>
+          <div class="kpi-sub" id="kpiColdSub">-</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Última fecha</div>
+          <div class="kpi-value" id="kpiLastDate" style="font-size: 1.05rem; padding-top: 4px;">-</div>
+          <div class="kpi-sub" id="kpiLastSub">-</div>
+        </div>
+      </section>
+
+      <!-- Buscador de 2, 3 y 4 cifras -->
+      <section class="card">
+        <div class="section-title">
+          <span>🔍 Buscar número (2, 3 o 4 cifras)</span>
+          <button class="btn btn-sm hidden" id="btnClearSearch" type="button">Limpiar</button>
+        </div>
+        <div class="search-row">
+          <input
+            type="text"
+            inputmode="numeric"
+            maxlength="4"
+            id="searchInput"
+            class="search-input"
+            placeholder="Ej: 48, 528 o 8128"
+            autocomplete="off"
+          />
+          <button class="btn btn-primary" id="btnSearch" type="button">Buscar</button>
+        </div>
+        <div id="searchMsg" class="muted" style="font-size: 0.78rem; margin-top: 8px;">
+          Con 2 o 3 cifras busca por terminación; con 4 cifras busca el número exacto. Tocá cualquier número de los rankings para buscarlo rápido.
+        </div>
+        <div id="searchResults" class="hidden">
+          <div class="search-summary">
+            <div class="mini-stat">
+              <div class="label">Última vez que salió</div>
+              <div class="val" id="srLastDate">-</div>
+              <div class="extra" id="srLastDetail">-</div>
+            </div>
+            <div class="mini-stat">
+              <div class="label">Sorteos sin salir</div>
+              <div class="val" id="srDelayDraws">-</div>
+              <div class="extra" id="srDelayDays">-</div>
+            </div>
+            <div class="mini-stat">
+              <div class="label">Total apariciones</div>
+              <div class="val" id="srCount">-</div>
+              <div class="extra" id="srPct">-</div>
+            </div>
+            <div class="mini-stat">
+              <div class="label">Criterio</div>
+              <div class="val" id="srMode">-</div>
+              <div class="extra" id="srJurScope">-</div>
+            </div>
+          </div>
+
+          <div class="table-wrap" style="margin-top: 12px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Fecha</th>
+                  <th>Día</th>
+                  <th>Jurisdicción</th>
+                  <th>Turno</th>
+                  <th>Cabeza</th>
+                </tr>
+              </thead>
+              <tbody id="srTableBody"></tbody>
+            </table>
+          </div>
+          <div id="srLimitNote" class="muted" style="font-size: 0.72rem; margin-top: 6px;"></div>
+        </div>
+      </section>
+
+      <!-- Rankings Top 10 -->
+      <section class="grid-2">
+        <div class="card">
+          <div class="section-title">
+            <span>🔥 Top 10 Más salidores</span>
+            <span class="muted" style="font-size: 0.72rem;">Teórico: 1,00%</span>
+          </div>
+          <div class="rank-list" id="topHotList"></div>
+        </div>
+
+        <div class="card">
+          <div class="section-title">
+            <span>🧊 Top 10 Más atrasados</span>
+            <span class="muted" style="font-size: 0.72rem;">Sorteos sin salir</span>
+          </div>
+          <div class="rank-list" id="topColdList"></div>
+        </div>
+      </section>
+
+      <!-- Últimos sorteos -->
+      <section class="card">
+        <div class="section-title">
+          <span>📅 Últimos sorteos</span>
+          <span class="muted" style="font-size: 0.72rem;" id="recentNote">Últimas 30 filas</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Día</th>
+                <th>Jurisdicción</th>
+                <th>Previa</th>
+                <th>Primera</th>
+                <th>Matutina</th>
+                <th>Vespertina</th>
+                <th>Nocturna</th>
+              </tr>
+            </thead>
+            <tbody id="recentTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <footer>
+        Cada sorteo de azar es independiente; las estadísticas reflejan únicamente el historial cargado.
+      </footer>
+    </div>
+  </main>
+
+  <!-- Intento de carga automática si el navegador permite file:// o servidor local -->
+  <script src="datos_quiniela.js"></script>
+  <script>
+    /* __DATOS_QUINIELA_INCRUSTADOS__ */
+  </script>
+
+  <script>
+    (() => {
+      const TURNOS = ["Previa", "Primera", "Matutina", "Vespertina", "Nocturna"];
+      let allRows = [];       // Filas normalizadas por día + jurisdicción
+      let allDraws = [];      // Lista plana ordenada cronológicamente de sorteos válidos
+      let selectedJur = "Todas";
+      let lastMeta = "";
+
+      const $ = (id) => document.getElementById(id);
+
+      function normStr(s) {
+        return String(s || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase()
+          .trim();
+      }
+
+      function normJur(j) {
+        const n = normStr(j);
+        if (n.includes("nac") || n.includes("ciudad") || n.includes("caba")) return "Nacional";
+        if (n.includes("prov") || n.includes("bsas") || n.includes("buenos")) return "Provincia";
+        if (n.includes("entre") || n === "er" || n.includes("rios")) return "Entre Ríos";
+        return String(j || "Otra").trim();
+      }
+
+      function jurBadge(jur) {
+        if (jur === "Nacional") return `<span class="badge b-nac">Nacional</span>`;
+        if (jur === "Provincia") return `<span class="badge b-prov">Provincia</span>`;
+        if (jur === "Entre Ríos") return `<span class="badge b-er">Entre Ríos</span>`;
+        return `<span class="badge b-other">${escapeHtml(jur)}</span>`;
+      }
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function cleanNum(val) {
+        if (val === null || val === undefined) return "";
+        const digits = String(val).replace(/\D/g, "");
+        if (!digits) return "";
+        if (digits.length <= 4) return digits.padStart(4, "0");
+        return digits.slice(-4);
+      }
+
+      function formatDateAR(iso) {
+        if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return iso || "-";
+        const [y, m, d] = iso.split("-");
+        return `${d}/${m}/${y}`;
+      }
+
+      function daysBetween(isoA, isoB) {
+        if (!isoA || !isoB) return null;
+        const a = new Date(isoA + "T12:00:00");
+        const b = new Date(isoB + "T12:00:00");
+        const diff = Math.round((b - a) / 86400000);
+        return isNaN(diff) ? null : diff;
+      }
+
+      function normalizePayload(raw) {
+        let items = null;
+        let meta = "";
+
+        if (Array.isArray(raw)) {
+          items = raw;
+        } else if (raw && typeof raw === "object") {
+          if (raw.actualizado) meta = `Actualizado: ${raw.actualizado}`;
+          else if (raw.updated_at) meta = `Actualizado: ${raw.updated_at}`;
+          items = raw.registros || raw.sorteos || raw.filas || raw.rows || raw.data || raw.historial || null;
+        }
+
+        if (!Array.isArray(items)) {
+          throw new Error("El archivo no tiene una lista de sorteos reconocible.");
+        }
+
+        const rows = [];
+        for (const r of items) {
+          if (!r || typeof r !== "object") continue;
+
+          // Caso fila por día/jurisdicción (Excel Cabezas_Ultimo_Ano)
+          const fechaRaw = r.fecha || r.Fecha || r.date || "";
+          const fecha = String(fechaRaw).trim().slice(0, 10);
+          if (!fecha) continue;
+
+          const dia = String(r.dia || r.Dia || r.day || "").trim();
+          const jur = normJur(r.jurisdiccion || r.Jurisdiccion || r.jur || r.loteria || "");
+
+          if (Array.isArray(r.numeros) || Array.isArray(r.turnos)) {
+            const arr = r.numeros || r.turnos;
+            rows.push({
+              fecha,
+              dia,
+              jur,
+              previa: cleanNum(arr[0]),
+              primera: cleanNum(arr[1]),
+              matutina: cleanNum(arr[2]),
+              vespertina: cleanNum(arr[3]),
+              nocturna: cleanNum(arr[4])
+            });
+          } else if (
+            "numero" in r || "Numero" in r || "cabeza" in r || "valor" in r
+          ) {
+            // Caso lista plana de sorteos individuales
+            const turno = String(r.turno || r.Turno || "").trim();
+            const num = cleanNum(r.numero ?? r.Numero ?? r.cabeza ?? r.valor);
+            if (num) {
+              rows.push({
+                _single: true,
+                fecha,
+                dia,
+                jur,
+                turno,
+                num
+              });
+            }
+          } else {
+            rows.push({
+              fecha,
+              dia,
+              jur,
+              previa: cleanNum(r.previa ?? r.Previa ?? r["La Previa"]),
+              primera: cleanNum(r.primera ?? r.Primera ?? r["La Primera"]),
+              matutina: cleanNum(r.matutina ?? r.Matutina),
+              vespertina: cleanNum(r.vespertina ?? r.Vespertina),
+              nocturna: cleanNum(r.nocturna ?? r.Nocturna)
+            });
+          }
+        }
+
+        // Si vinieron registros individuales, agruparlos por fecha+jur
+        const groupedMap = new Map();
+        const finalRows = [];
+
+        for (const row of rows) {
+          if (!row._single) {
+            finalRows.push(row);
+            continue;
+          }
+          const key = `${row.fecha}|${row.jur}`;
+          if (!groupedMap.has(key)) {
+            groupedMap.set(key, {
+              fecha: row.fecha,
+              dia: row.dia,
+              jur: row.jur,
+              previa: "",
+              primera: "",
+              matutina: "",
+              vespertina: "",
+              nocturna: ""
+            });
+          }
+          const g = groupedMap.get(key);
+          const tn = normStr(row.turno);
+          if (tn.includes("previa")) g.previa = row.num;
+          else if (tn.includes("primera")) g.primera = row.num;
+          else if (tn.includes("matutina")) g.matutina = row.num;
+          else if (tn.includes("vespertina")) g.vespertina = row.num;
+          else if (tn.includes("nocturna")) g.nocturna = row.num;
+        }
+
+        for (const g of groupedMap.values()) finalRows.push(g);
+
+        const jurOrder = { "Nacional": 0, "Provincia": 1, "Entre Ríos": 2 };
+        finalRows.sort((a, b) => {
+          if (a.fecha !== b.fecha) return a.fecha.localeCompare(b.fecha);
+          return (jurOrder[a.jur] ?? 9) - (jurOrder[b.jur] ?? 9);
+        });
+
+        const draws = [];
+        for (const row of finalRows) {
+          const vals = [row.previa, row.primera, row.matutina, row.vespertina, row.nocturna];
+          vals.forEach((num, idx) => {
+            if (num && /^\d{4}$/.test(num)) {
+              draws.push({
+                fecha: row.fecha,
+                dia: row.dia,
+                jur: row.jur,
+                turnoIdx: idx,
+                turno: TURNOS[idx],
+                num,
+                ult2: num.slice(-2)
+              });
+            }
+          });
+        }
+
+        return { rows: finalRows, draws, meta };
+      }
+
+      function loadDataObject(raw) {
+        const parsed = normalizePayload(raw);
+        if (parsed.draws.length === 0) {
+          throw new Error("Se leyó el archivo pero no se encontraron sorteos válidos de 4 cifras.");
+        }
+        allRows = parsed.rows;
+        allDraws = parsed.draws;
+        lastMeta = parsed.meta;
+
+        $("errorBox").style.display = "none";
+        $("emptyState").classList.add("hidden");
+        $("app").classList.remove("hidden");
+
+        // Asegurar botones de filtro dinámicos si hubiera otra jurisdicción
+        render();
+      }
+
+      function parseJSorJSON(text) {
+        const trimmed = text.trim();
+        // 1. JSON puro
+        if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+          return JSON.parse(trimmed);
+        }
+        // 2. Asignación JS: window.DATOS_QUINIELA = ...; / const DATOS_QUINIELA = ...;
+        const eqIdx = trimmed.indexOf("=");
+        if (eqIdx !== -1) {
+          let afterEq = trimmed.slice(eqIdx + 1).trim();
+          if (afterEq.endsWith(";")) afterEq = afterEq.slice(0, -1).trim();
+          if (afterEq.startsWith("[") || afterEq.startsWith("{")) {
+            try {
+              return JSON.parse(afterEq);
+            } catch (_) {
+              // Fallback seguro para JS literal
+              return new Function(`"use strict"; return (${afterEq});`)();
+            }
+          }
+        }
+        throw new Error("No se reconoció el formato de datos_quiniela.js.");
+      }
+
+      function showError(msg) {
+        const box = $("errorBox");
+        box.textContent = msg;
+        box.style.display = "block";
+        $("emptyState").classList.remove("hidden");
+        $("app").classList.add("hidden");
+      }
+
+      function getFilteredDraws() {
+        if (selectedJur === "Todas") return allDraws;
+        return allDraws.filter((d) => d.jur === selectedJur);
+      }
+
+      function getFilteredRows() {
+        if (selectedJur === "Todas") return allRows;
+        return allRows.filter((r) => r.jur === selectedJur);
+      }
+
+      function computeStats2Digits(draws) {
+        const counts = new Array(100).fill(0);
+        const delays = new Array(100).fill(draws.length);
+        const lastDraw = new Array(100).fill(null);
+
+        for (let i = 0; i < draws.length; i++) {
+          const idx = parseInt(draws[i].ult2, 10);
+          counts[idx]++;
+          lastDraw[idx] = draws[i];
+          delays[idx] = draws.length - 1 - i;
+        }
+
+        const list = [];
+        for (let i = 0; i < 100; i++) {
+          list.push({
+            num: String(i).padStart(2, "0"),
+            count: counts[i],
+            pct: draws.length > 0 ? (counts[i] / draws.length) * 100 : 0,
+            delay: delays[i],
+            last: lastDraw[i]
+          });
+        }
+        return list;
+      }
+
+      function render() {
+        const draws = getFilteredDraws();
+        const rows = getFilteredRows();
+        const total = draws.length;
+
+        $("headerSub").textContent = `${total.toLocaleString("es-AR")} cabezas${lastMeta ? " · " + lastMeta : ""}`;
+
+        if (total === 0) {
+          $("kpiTotal").textContent = "0";
+          $("kpiRange").textContent = "Sin datos";
+          $("kpiHot").textContent = "-";
+          $("kpiHotSub").textContent = "-";
+          $("kpiCold").textContent = "-";
+          $("kpiColdSub").textContent = "-";
+          $("kpiLastDate").textContent = "-";
+          $("kpiLastSub").textContent = "-";
+          $("topHotList").innerHTML = `<div class="muted" style="font-size:0.82rem;">Sin sorteos para ${escapeHtml(selectedJur)}.</div>`;
+          $("topColdList").innerHTML = "";
+          $("recentTableBody").innerHTML = "";
+          return;
+        }
+
+        const firstDate = draws[0].fecha;
+        const lastItem = draws[total - 1];
+        const stats = computeStats2Digits(draws);
+
+        const hotSorted = [...stats].sort((a, b) => b.count - a.count || a.delay - b.delay);
+        const coldSorted = [...stats].sort((a, b) => b.delay - a.delay || a.count - b.count);
+
+        $("kpiTotal").textContent = total.toLocaleString("es-AR");
+        $("kpiRange").textContent = `${formatDateAR(firstDate)} al ${formatDateAR(lastItem.fecha)}`;
+
+        $("kpiHot").textContent = hotSorted[0].num;
+        $("kpiHotSub").textContent = `${hotSorted[0].count} salidas (${hotSorted[0].pct.toFixed(2).replace(".", ",")}%)`;
+
+        $("kpiCold").textContent = coldSorted[0].num;
+        $("kpiColdSub").textContent = `${coldSorted[0].delay} sorteos sin salir`;
+
+        $("kpiLastDate").textContent = formatDateAR(lastItem.fecha);
+        $("kpiLastSub").textContent = `${lastItem.turno} · ${lastItem.jur} (${lastItem.num})`;
+
+        // Top 10 calientes
+        const maxCount = hotSorted[0].count || 1;
+        $("topHotList").innerHTML = hotSorted.slice(0, 10).map((item) => {
+          const w = Math.max(8, Math.round((item.count / maxCount) * 100));
+          const lastTxt = item.last ? `Últ.: ${formatDateAR(item.last.fecha)} (${item.delay} atrás)` : "Sin salidas";
+          return `
+            <div class="rank-item" data-search="${item.num}">
+              <div class="num-pill pill-hot">${item.num}</div>
+              <div class="bar-wrap">
+                <div class="bar-bg"><div class="bar-fill bar-hot" style="width:${w}%"></div></div>
+                <div class="bar-meta">${lastTxt}</div>
+              </div>
+              <div class="rank-metric">
+                ${item.count} <small>${item.pct.toFixed(2).replace(".", ",")}%</small>
+              </div>
+            </div>`;
+        }).join("");
+
+        // Top 10 fríos
+        const maxDelay = coldSorted[0].delay || 1;
+        $("topColdList").innerHTML = coldSorted.slice(0, 10).map((item) => {
+          const w = Math.max(8, Math.round((item.delay / maxDelay) * 100));
+          const lastTxt = item.last ? `Últ.: ${formatDateAR(item.last.fecha)} (${item.last.jur})` : "Nunca salió";
+          return `
+            <div class="rank-item" data-search="${item.num}">
+              <div class="num-pill pill-cold">${item.num}</div>
+              <div class="bar-wrap">
+                <div class="bar-bg"><div class="bar-fill bar-cold" style="width:${w}%"></div></div>
+                <div class="bar-meta">${lastTxt}</div>
+              </div>
+              <div class="rank-metric">
+                ${item.delay} <small>${item.count} sal.</small>
+              </div>
+            </div>`;
+        }).join("");
+
+        // Click en ranking para buscar
+        document.querySelectorAll(".rank-item").forEach((el) => {
+          el.addEventListener("click", () => {
+            $("searchInput").value = el.dataset.search;
+            runSearch();
+            $("searchInput").scrollIntoView({ behavior: "smooth", block: "center" });
+          });
+        });
+
+        // Últimos sorteos
+        const recent = [...rows].reverse().slice(0, 30);
+        $("recentNote").textContent = `Últimas ${recent.length} filas`;
+        $("recentTableBody").innerHTML = recent.map((r) => `
+          <tr>
+            <td>${formatDateAR(r.fecha)}</td>
+            <td class="muted">${escapeHtml((r.dia || "").slice(0, 3))}</td>
+            <td>${jurBadge(r.jur)}</td>
+            <td class="num-cell">${r.previa || '<span class="muted">-</span>'}</td>
+            <td class="num-cell">${r.primera || '<span class="muted">-</span>'}</td>
+            <td class="num-cell">${r.matutina || '<span class="muted">-</span>'}</td>
+            <td class="num-cell">${r.vespertina || '<span class="muted">-</span>'}</td>
+            <td class="num-cell">${r.nocturna || '<span class="muted">-</span>'}</td>
+          </tr>
+        `).join("");
+
+        // Si había una búsqueda activa, recalcular con la nueva jurisdicción
+        if ($("searchInput").value.trim().length >= 2) {
+          runSearch();
+        }
+      }
+
+      function highlightMatch(num4, q) {
+        if (q.length === 4) return `<span class="hl">${num4}</span>`;
+        const prefix = num4.slice(0, 4 - q.length);
+        const suffix = num4.slice(4 - q.length);
+        return `${prefix}<span class="hl">${suffix}</span>`;
+      }
+
+      function runSearch() {
+        const raw = $("searchInput").value.replace(/\D/g, "");
+        $("searchInput").value = raw;
+
+        if (!raw) {
+          $("searchResults").classList.add("hidden");
+          $("btnClearSearch").classList.add("hidden");
+          $("searchMsg").textContent = "Con 2 o 3 cifras busca por terminación; con 4 cifras busca el número exacto.";
+          return;
+        }
+
+        if (raw.length < 2 || raw.length > 4) {
+          $("searchResults").classList.add("hidden");
+          $("btnClearSearch").classList.remove("hidden");
+          $("searchMsg").textContent = "Ingresá entre 2 y 4 cifras (por ejemplo: 48, 528 o 8128).";
+          return;
+        }
+
+        $("btnClearSearch").classList.remove("hidden");
+        const draws = getFilteredDraws();
+        if (draws.length === 0) return;
+
+        const matches = [];
+        for (let i = 0; i < draws.length; i++) {
+          const d = draws[i];
+          const ok = raw.length === 4 ? d.num === raw : d.num.endsWith(raw);
+          if (ok) {
+            matches.push({ ...d, index: i });
+          }
+        }
+
+        $("srMode").textContent = raw.length === 4 ? `Exacto (${raw})` : `Term. ${raw} (${raw.length} cif.)`;
+        $("srJurScope").textContent = selectedJur === "Todas" ? "Todas las jurisdicciones" : selectedJur;
+
+        if (matches.length === 0) {
+          $("searchResults").classList.remove("hidden");
+          $("srLastDate").textContent = "Nunca";
+          $("srLastDetail").textContent = "En el rango cargado";
+          $("srDelayDraws").textContent = `${draws.length}+`;
+          $("srDelayDays").textContent = "Sin salidas";
+          $("srCount").textContent = "0";
+          $("srPct").textContent = "0,00%";
+          $("srTableBody").innerHTML = `<tr><td colspan="5" class="muted" style="text-align:center;padding:16px;">No hay apariciones de <strong>${raw}</strong> en ${escapeHtml(selectedJur)}.</td></tr>`;
+          $("srLimitNote").textContent = "";
+          $("searchMsg").textContent = `0 coincidencias para ${raw}.`;
+          return;
+        }
+
+        const last = matches[matches.length - 1];
+        const delayDraws = draws.length - 1 - last.index;
+        const latestDate = draws[draws.length - 1].fecha;
+        const diffDays = daysBetween(last.fecha, latestDate);
+        const pct = (matches.length / draws.length) * 100;
+
+        $("searchMsg").textContent = `Mostrando resultados para "${raw}" en ${selectedJur}.`;
+        $("srLastDate").textContent = formatDateAR(last.fecha);
+        $("srLastDetail").textContent = `${last.dia ? last.dia + " · " : ""}${last.turno} · ${last.jur}`;
+        $("srDelayDraws").textContent = delayDraws.toLocaleString("es-AR");
+        $("srDelayDays").textContent = diffDays === null ? "-" : (diffDays === 0 ? "Hoy / última fecha" : `Hace ${diffDays} días`);
+        $("srCount").textContent = matches.length.toLocaleString("es-AR");
+        $("srPct").textContent = `${pct.toFixed(2).replace(".", ",")}% de ${draws.length.toLocaleString("es-AR")}`;
+
+        const recentMatches = [...matches].reverse().slice(0, 50);
+        $("srTableBody").innerHTML = recentMatches.map((m) => `
+          <tr>
+            <td>${formatDateAR(m.fecha)}</td>
+            <td class="muted">${escapeHtml((m.dia || "").slice(0, 3))}</td>
+            <td>${jurBadge(m.jur)}</td>
+            <td>${escapeHtml(m.turno)}</td>
+            <td class="num-cell">${highlightMatch(m.num, raw)}</td>
+          </tr>
+        `).join("");
+
+        $("srLimitNote").textContent = matches.length > 50
+          ? `Mostrando las últimas 50 salidas de un total de ${matches.length}.`
+          : `Mostrando todas las ${matches.length} salidas encontradas.`;
+
+        $("searchResults").classList.remove("hidden");
+      }
+
+      // Event listeners
+      const openFilePicker = () => $("fileInput").click();
+      $("btnEmptyLoad").addEventListener("click", openFilePicker);
+      $("btnHeaderLoad").addEventListener("click", openFilePicker);
+
+      $("fileInput").addEventListener("change", (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = parseJSorJSON(String(reader.result || ""));
+            loadDataObject(parsed);
+          } catch (err) {
+            showError("No se pudo leer el archivo: " + err.message);
+          }
+        };
+        reader.onerror = () => showError("Error al abrir el archivo seleccionado.");
+        reader.readAsText(file, "utf-8");
+        ev.target.value = "";
+      });
+
+      document.querySelectorAll("#jurFilters .chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          document.querySelectorAll("#jurFilters .chip").forEach((c) => c.classList.remove("active"));
+          chip.classList.add("active");
+          selectedJur = chip.dataset.jur;
+          render();
+        });
+      });
+
+      $("btnSearch").addEventListener("click", runSearch);
+      $("searchInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") runSearch();
+      });
+      $("searchInput").addEventListener("input", () => {
+        const val = $("searchInput").value.replace(/\D/g, "");
+        if (val.length >= 2) runSearch();
+        else if (val.length === 0) runSearch();
+      });
+      $("btnClearSearch").addEventListener("click", () => {
+        $("searchInput").value = "";
+        runSearch();
+      });
+
+      // Carga automática si datos_quiniela.js vino cargado o incrustado
+      const embedded = window.DATOS_QUINIELA || window.datosQuiniela || null;
+      if (embedded) {
+        try {
+          loadDataObject(embedded);
+        } catch (err) {
+          showError("Los datos integrados tienen un formato inesperado: " + err.message);
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
