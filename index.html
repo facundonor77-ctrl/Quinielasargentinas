@@ -1129,7 +1129,7 @@
       });
 
       // Carga automática si datos_quiniela.js vino cargado o incrustado
-      const embedded = window.DATOS_QUINIELA || window.datosQuiniela || null;
+   const embedded = window.QUINIELA_DATA || window.DATOS_QUINIELA || window.datosQuiniela || null;
       if (embedded) {
         try {
           loadDataObject(embedded);
