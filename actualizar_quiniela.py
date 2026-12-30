@@ -17,7 +17,8 @@ HEADERS = {
     "User-Agent": (
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
         "Chrome/124.0.0.0 Safari/537.36"
-    )
+    ),
+    "Accept-Language": "es-AR,es;q=0.9",
 }
 
 DIAS_ES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
@@ -51,15 +52,56 @@ def detectar_turno(texto):
     return -1
 
 
-def detectar_jurisdiccion_header(header):
-    h = header.lower().strip()
-    if "nacional" in h or "ciudad" in h:
+def detectar_jurisdiccion(texto):
+    h = texto.lower().strip()
+    if ("ciudad" in h or "nacional" in h) and "buenos aires" not in h:
         return "Nacional"
-    if "provincia" in h or "buenos aires" in h:
+    if "buenos aires" in h or "provincia" in h:
         return "Provincia"
     if "entre" in h and ("rios" in h or "ríos" in h):
         return "Entre Ríos"
     return None
+
+
+def obtener_ruta1000(fecha_dt):
+    fecha_q = fecha_dt.strftime("%Y_%m_%d")
+    url = f"https://www.ruta1000.com.ar/index2008.php?FechaAlMinuto={fecha_q}"
+    datos = {jur: ["", "", "", "", ""] for jur in JURISDICCIONES}
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=20, verify=False)
+        if r.status_code != 200:
+            print(f"  [ruta1000] HTTP {r.status_code} para {fecha_q}")
+            return datos
+        html = r.content.decode("latin-1", errors="replace")
+        soup = BeautifulSoup(html, "html.parser")
+
+        for tr in soup.find_all("tr"):
+            celdas = [c.get_text(" ", strip=True) for c in tr.find_all(["th", "td"])]
+            if len(celdas) < 6:
+                continue
+            jur = None
+            idx_jur = -1
+            for i in range(min(3, len(celdas))):
+                texto = celdas[i].lower()
+                if "quiniela" in texto and (
+                    "ciudad" in texto or "nacional" in texto or "buenos aires" in texto or "entre r" in texto
+                ):
+                    jur = detectar_jurisdiccion(texto)
+                    idx_jur = i
+                    break
+            if not jur:
+                continue
+
+            # Las 5 columnas siguientes a la columna de jurisdicción son Previa..Nocturna
+            for t_idx in range(5):
+                col = idx_jur + 1 + t_idx
+                if col < len(celdas):
+                    m = re.search(r"\b(\d{4})\b", celdas[col])
+                    if m and not datos[jur][t_idx]:
+                        datos[jur][t_idx] = m.group(1)
+    except Exception as e:
+        print(f"  [ruta1000] Error {fecha_q}: {e}")
+    return datos
 
 
 def obtener_quinielasargentinas(fecha_str):
@@ -68,6 +110,7 @@ def obtener_quinielasargentinas(fecha_str):
     try:
         r = requests.get(url, headers=HEADERS, timeout=15, verify=False)
         if r.status_code != 200:
+            print(f"  [quinielasargentinas] HTTP {r.status_code} para {fecha_str}")
             return datos
         html = r.content.decode("utf-8", errors="replace")
         soup = BeautifulSoup(html, "html.parser")
@@ -79,7 +122,7 @@ def obtener_quinielasargentinas(fecha_str):
             encabezados = [c.get_text(strip=True) for c in filas[0].find_all(["th", "td"])]
             mapa_cols = {}
             for col_idx, enc in enumerate(encabezados):
-                jur = detectar_jurisdiccion_header(enc)
+                jur = detectar_jurisdiccion(enc)
                 if jur:
                     mapa_cols[jur] = col_idx
             if not mapa_cols:
@@ -97,8 +140,8 @@ def obtener_quinielasargentinas(fecha_str):
                         num = normalizar_numero(celdas[col_idx])
                         if num and not datos[jur][t_idx]:
                             datos[jur][t_idx] = num
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"  [quinielasargentinas] Error {fecha_str}: {e}")
     return datos
 
 
@@ -110,6 +153,7 @@ def obtener_quinieleando_jur(fecha_dt, jur):
     try:
         r = requests.get(url, headers=HEADERS, timeout=15, verify=False)
         if r.status_code != 200:
+            print(f"  [quinieleando] HTTP {r.status_code} {jur} {fecha_ddmmyyyy}")
             return turnos
         html = r.content.decode("utf-8", errors="replace")
         soup = BeautifulSoup(html, "html.parser")
@@ -128,7 +172,6 @@ def obtener_quinieleando_jur(fecha_dt, jur):
                         turnos[t_idx] = m.group(1)
                         break
 
-        # Respaldo por bloques si la página no usa <table>
         if not any(turnos):
             texto_lineas = [ln.strip() for ln in soup.get_text("\n").splitlines() if ln.strip()]
             for i, ln in enumerate(texto_lineas):
@@ -138,8 +181,8 @@ def obtener_quinieleando_jur(fecha_dt, jur):
                     m = re.search(r"\b(\d{4})\b", ventana)
                     if m:
                         turnos[t_idx] = m.group(1)
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"  [quinieleando] Error {jur} {fecha_ddmmyyyy}: {e}")
     return turnos
 
 
@@ -212,7 +255,6 @@ def main():
         ws.title = "Cabezas_Ultimo_Ano"
         ws.append(["Fecha", "Dia", "Jurisdiccion", "Previa", "Primera", "Matutina", "Vespertina", "Nocturna"])
 
-    # Indexar filas existentes para rellenar solo lo que falte
     indice_filas = {}
     ultima_fecha = None
     for row_idx in range(2, ws.max_row + 1):
@@ -226,7 +268,6 @@ def main():
         if ultima_fecha is None or f_str > ultima_fecha:
             ultima_fecha = f_str
 
-    # Revisar últimos 7 días (para completar turnos pendientes) o desde la última fecha
     fecha_desde = ahora_ar.date() - timedelta(days=7)
     if ultima_fecha:
         uf = datetime.strptime(ultima_fecha, "%Y-%m-%d").date()
@@ -237,7 +278,7 @@ def main():
     cambios = 0
 
     while fecha_actual <= ahora_ar.date():
-        if fecha_actual.weekday() != 6:  # Excluir domingos
+        if fecha_actual.weekday() != 6:
             fecha_str = fecha_actual.strftime("%Y-%m-%d")
             dia_nombre = DIAS_ES[fecha_actual.weekday()]
 
@@ -253,7 +294,14 @@ def main():
                     break
 
             if necesita_bajar:
-                datos_qa = obtener_quinielasargentinas(fecha_str)
+                print(f"Buscando {fecha_str} ({dia_nombre})...")
+                datos_r1000 = obtener_ruta1000(fecha_actual)
+
+                faltan_tras_r1000 = any(
+                    not datos_r1000[j][i] for j in JURISDICCIONES for i in range(5)
+                )
+                datos_qa = obtener_quinielasargentinas(fecha_str) if faltan_tras_r1000 else {j: [""] * 5 for j in JURISDICCIONES}
+
                 for jur in JURISDICCIONES:
                     row_idx = indice_filas.get((fecha_str, jur))
                     if row_idx:
@@ -261,12 +309,13 @@ def main():
                     else:
                         actuales = ["", "", "", "", ""]
 
-                    # Completar con quinielasargentinas.com
+                    for i in range(5):
+                        if not actuales[i] and datos_r1000[jur][i]:
+                            actuales[i] = datos_r1000[jur][i]
                     for i in range(5):
                         if not actuales[i] and datos_qa[jur][i]:
                             actuales[i] = datos_qa[jur][i]
 
-                    # Respaldo con quinieleando.com.ar si aún faltan turnos
                     if any(v == "" for v in actuales):
                         datos_qb = obtener_quinieleando_jur(fecha_actual, jur)
                         for i in range(5):
@@ -284,7 +333,7 @@ def main():
                         indice_filas[(fecha_str, jur)] = ws.max_row
                         cambios += 1
 
-                print(f"Procesado {fecha_str} ({dia_nombre})")
+                    print(f"  {jur}: {actuales}")
                 time.sleep(0.25)
 
         fecha_actual += timedelta(days=1)
