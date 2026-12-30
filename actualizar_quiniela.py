@@ -28,8 +28,8 @@ TZ_AR = timezone(timedelta(hours=-3))
 PATRON_RUTA1000 = re.compile(
     r"QUINIELA\s+"
     r"(DE\s+LA\s+CIUDAD(?:\s*\(Ex-Nacional\))?|BUENOS\s+AIRES|ENTRE\s+R[ÍI]OS)\s+"
-    r"(LA\s+PREVIA|PRIMERA|MATUTINA|VESPERTINA|NOCTURNA)"
-    r"(?:(?!QUINIELA\b).){0,80}?"
+    r"((?:LA\s+)?PREVIA|PRIMERA|MATUTINA|VESPERTINA|NOCTURNA)"
+r"(?:(?!QUINIELA\b).){0,200}?"
     r"1\s*[º°o]\s*(\d{4}|-{3,5})\s*2\s*[º°o]",
     re.IGNORECASE | re.DOTALL,
 )
