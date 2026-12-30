@@ -36,25 +36,25 @@ def normalizar_numero(valor):
     return ""
 
 
-def extraer_4_cifras_sin_fecha(texto):
-    # Quitar fechas tipo 30/12/2026 o 2026_12_30 para no capturar el año
-    limpio = re.sub(r"\d{1,2}/\d{1,2}/\d{2,4}", " ", texto)
-    limpio = re.sub(r"\d{4}_\d{2}_\d{2}", " ", limpio)
-    # Quitar "NO GANADORAS 12345" de Provincia
-    limpio = re.sub(r"no\s+ganadoras.*", "", limpio, flags=re.IGNORECASE)
-    m = re.search(r"(?<!\d)(\d{4})(?!\d)", limpio)
-    return m.group(1) if m else ""
-
-
 def detectar_jurisdiccion(texto):
     h = texto.lower().strip()
-    if ("ciudad" in h or "nacional" in h) and "buenos aires" not in h:
+    if "ciudad" in h or "ex-nacional" in h or ("nacional" in h and "buenos aires" not in h):
         return "Nacional"
     if "buenos aires" in h or "provincia" in h:
         return "Provincia"
     if "entre" in h and ("rios" in h or "ríos" in h):
         return "Entre Ríos"
     return None
+
+
+def detectar_turno(texto):
+    t = texto.lower()
+    if "turista" in t or "plus" in t or "extra" in t or "revancha" in t:
+        return -1
+    for idx, clave in enumerate(ORDEN_TURNOS):
+        if clave in t:
+            return idx
+    return -1
 
 
 def obtener_ruta1000(fecha_dt):
@@ -66,34 +66,52 @@ def obtener_ruta1000(fecha_dt):
         if r.status_code != 200:
             print(f"  [ruta1000] HTTP {r.status_code} para {fecha_q}")
             return datos
+
         html = r.content.decode("latin-1", errors="replace")
         soup = BeautifulSoup(html, "html.parser")
 
-        for tr in soup.find_all("tr"):
-            # recursive=False evita agarrar celdas de tablas anidadas/externas
-            celdas = [c.get_text(" ", strip=True) for c in tr.find_all(["th", "td"], recursive=False)]
-            if not (6 <= len(celdas) <= 8):
-                continue
+        # Buscar en el texto plano por bloque: "QUINIELA ... <TURNO> ... 1º XXXX"
+        texto = soup.get_text("\n")
+        lineas = [ln.strip() for ln in texto.splitlines() if ln.strip()]
 
-            jur = None
-            idx_jur = -1
-            for i in range(min(2, len(celdas))):
-                t = celdas[i].lower()
-                if "quiniela" in t and len(t) < 120:
-                    cand = detectar_jurisdiccion(t)
-                    if cand:
-                        jur = cand
-                        idx_jur = i
-                        break
+        for i, ln in enumerate(lineas):
+            low = ln.lower()
+            if "quiniela" not in low:
+                continue
+            jur = detectar_jurisdiccion(low)
             if not jur:
                 continue
 
-            for t_idx in range(5):
-                col = idx_jur + 1 + t_idx
-                if col < len(celdas):
-                    num = extraer_4_cifras_sin_fecha(celdas[col])
-                    if num and not datos[jur][t_idx]:
-                        datos[jur][t_idx] = num
+            # Mirar las líneas cercanas para encontrar el turno y el "1º"
+            bloque = " ".join(lineas[i : i + 8])
+            t_idx = detectar_turno(bloque)
+            if t_idx == -1 or datos[jur][t_idx]:
+                continue
+
+            # Buscar estrictamente el 1º premio de 4 cifras (ej: "1º 5076" o "1° 5076")
+            m = re.search(r"1\s*[º°o]\s*(\d{4})\b", bloque)
+            if m:
+                datos[jur][t_idx] = m.group(1)
+
+        # Respaldo directo en celdas "1º" si alguna faltó
+        if not any(any(v for v in datos[j]) for j in JURISDICCIONES):
+            for tr in soup.find_all("tr"):
+                celdas = [c.get_text(" ", strip=True) for c in tr.find_all(["th", "td"], recursive=False)]
+                if len(celdas) < 2:
+                    continue
+                head = celdas[0].lower()
+                if "quiniela" not in head:
+                    continue
+                jur = detectar_jurisdiccion(head)
+                t_idx = detectar_turno(head)
+                if not jur or t_idx == -1 or datos[jur][t_idx]:
+                    continue
+                for c in celdas[1:3]:
+                    m = re.search(r"1\s*[º°o]\s*(\d{4})\b", c)
+                    if m:
+                        datos[jur][t_idx] = m.group(1)
+                        break
+
     except Exception as e:
         print(f"  [ruta1000] Error {fecha_q}: {e}")
     return datos
@@ -168,21 +186,15 @@ def main():
         ws.title = "Cabezas_Ultimo_Ano"
         ws.append(["Fecha", "Dia", "Jurisdiccion", "Previa", "Primera", "Matutina", "Vespertina", "Nocturna"])
 
-    # Limpiar los "2026" falsos guardados desde el 2026-12-26
     indice_filas = {}
     for row_idx in range(2, ws.max_row + 1):
         f_val = ws.cell(row=row_idx, column=1).value
         j_val = ws.cell(row=row_idx, column=3).value
         if not f_val or not j_val:
             continue
-        f_str = str(f_val).strip()
-        j_str = str(j_val).strip()
-        indice_filas[(f_str, j_str)] = row_idx
-        if f_str >= "2026-12-26":
-            for c in range(4, 9):
-                if normalizar_numero(ws.cell(row=row_idx, column=c).value) == "2026":
-                    ws.cell(row=row_idx, column=c, value="")
+        indice_filas[(str(f_val).strip(), str(j_val).strip())] = row_idx
 
+    # Re-descargar limpio desde 2026-12-26 hasta hoy para corregir los "2026" y Nocturna mal cargada
     fecha_actual = datetime(2026, 12, 26).date()
     cambios = 0
 
@@ -191,45 +203,26 @@ def main():
             fecha_str = fecha_actual.strftime("%Y-%m-%d")
             dia_nombre = DIAS_ES[fecha_actual.weekday()]
 
-            necesita_bajar = False
+            print(f"Buscando {fecha_str} ({dia_nombre})...")
+            datos_r1000 = obtener_ruta1000(fecha_actual)
+
             for jur in JURISDICCIONES:
                 row_idx = indice_filas.get((fecha_str, jur))
-                if not row_idx:
-                    necesita_bajar = True
-                    break
-                vals = [normalizar_numero(ws.cell(row=row_idx, column=c).value) for c in range(4, 9)]
-                if any(v == "" for v in vals):
-                    necesita_bajar = True
-                    break
+                nuevos = datos_r1000[jur]
 
-            if necesita_bajar:
-                print(f"Buscando {fecha_str} ({dia_nombre})...")
-                datos_r1000 = obtener_ruta1000(fecha_actual)
-
-                for jur in JURISDICCIONES:
-                    row_idx = indice_filas.get((fecha_str, jur))
-                    if row_idx:
-                        actuales = [normalizar_numero(ws.cell(row=row_idx, column=c).value) for c in range(4, 9)]
-                    else:
-                        actuales = ["", "", "", "", ""]
-
-                    previos = list(actuales)
-                    for i in range(5):
-                        if not actuales[i] and datos_r1000[jur][i]:
-                            actuales[i] = datos_r1000[jur][i]
-
-                    if row_idx:
-                        if actuales != previos:
-                            for i in range(5):
-                                ws.cell(row=row_idx, column=4 + i, value=actuales[i])
-                            cambios += 1
-                    else:
-                        ws.append([fecha_str, dia_nombre, jur] + actuales)
-                        indice_filas[(fecha_str, jur)] = ws.max_row
+                if row_idx:
+                    previos = [normalizar_numero(ws.cell(row=row_idx, column=c).value) for c in range(4, 9)]
+                    if nuevos != previos:
+                        for i in range(5):
+                            ws.cell(row=row_idx, column=4 + i, value=nuevos[i])
                         cambios += 1
+                else:
+                    ws.append([fecha_str, dia_nombre, jur] + nuevos)
+                    indice_filas[(fecha_str, jur)] = ws.max_row
+                    cambios += 1
 
-                    print(f"  {jur}: {actuales}")
-                time.sleep(0.25)
+                print(f"  {jur}: {nuevos}")
+            time.sleep(0.25)
 
         fecha_actual += timedelta(days=1)
 
