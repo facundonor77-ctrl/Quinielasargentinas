@@ -3,7 +3,7 @@ name: Actualizar Quiniela
 on:
   schedule:
     # Todos los días a las 22:00 h de Argentina (01:00 UTC) de lunes a sábado
-    - cron: "0 1 * * 2-7"
+    - cron: "0 1 * * 2-6,0"
   workflow_dispatch:
 
 permissions:
