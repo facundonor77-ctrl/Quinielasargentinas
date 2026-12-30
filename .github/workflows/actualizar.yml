@@ -1,8 +1,8 @@
 name: Actualizar Quiniela
 
 on:
-  workflow_dispatch:
-  schedule:
+  workflow_dispatch: null
+  schedule: 
     # Previa (10:15 ART) -> corre 11:00 ART (14:00 UTC), lun a sáb
     - cron: "0 14 * * 1-6"
     # Primera (12:00 ART) -> corre 12:45 ART (15:45 UTC), lun a sáb
