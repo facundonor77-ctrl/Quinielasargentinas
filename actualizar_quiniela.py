@@ -22,9 +22,30 @@ HEADERS = {
 }
 
 DIAS_ES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
-ORDEN_TURNOS = ["previa", "primera", "matutina", "vespertina", "nocturna"]
 JURISDICCIONES = ["Nacional", "Provincia", "Entre Ríos"]
 TZ_AR = timezone(timedelta(hours=-3))
+
+PATRON_RUTA1000 = re.compile(
+    r"QUINIELA\s+"
+    r"(DE\s+LA\s+CIUDAD(?:\s*\(Ex-Nacional\))?|BUENOS\s+AIRES|ENTRE\s+R[ÍI]OS)\s+"
+    r"(LA\s+PREVIA|PRIMERA|MATUTINA|VESPERTINA|NOCTURNA)"
+    r"(?:(?!QUINIELA\b).){0,80}?"
+    r"1\s*[º°o]\s*(\d{4}|-{3,5})\s*2\s*[º°o]",
+    re.IGNORECASE | re.DOTALL,
+)
+
+MAPA_JUR = {
+    "ciudad": "Nacional",
+    "buenos aires": "Provincia",
+    "entre": "Entre Ríos",
+}
+MAPA_TURNO = {
+    "previa": 0,
+    "primera": 1,
+    "matutina": 2,
+    "vespertina": 3,
+    "nocturna": 4,
+}
 
 
 def normalizar_numero(valor):
@@ -34,27 +55,6 @@ def normalizar_numero(valor):
     if len(limpio) == 4:
         return limpio
     return ""
-
-
-def detectar_jurisdiccion(texto):
-    h = texto.lower().strip()
-    if "ciudad" in h or "ex-nacional" in h or ("nacional" in h and "buenos aires" not in h):
-        return "Nacional"
-    if "buenos aires" in h or "provincia" in h:
-        return "Provincia"
-    if "entre" in h and ("rios" in h or "ríos" in h):
-        return "Entre Ríos"
-    return None
-
-
-def detectar_turno(texto):
-    t = texto.lower()
-    if "turista" in t or "plus" in t or "extra" in t or "revancha" in t:
-        return -1
-    for idx, clave in enumerate(ORDEN_TURNOS):
-        if clave in t:
-            return idx
-    return -1
 
 
 def obtener_ruta1000(fecha_dt):
@@ -69,49 +69,14 @@ def obtener_ruta1000(fecha_dt):
 
         html = r.content.decode("latin-1", errors="replace")
         soup = BeautifulSoup(html, "html.parser")
+        texto = re.sub(r"\s+", " ", soup.get_text(" "))
 
-        # Buscar en el texto plano por bloque: "QUINIELA ... <TURNO> ... 1º XXXX"
-        texto = soup.get_text("\n")
-        lineas = [ln.strip() for ln in texto.splitlines() if ln.strip()]
-
-        for i, ln in enumerate(lineas):
-            low = ln.lower()
-            if "quiniela" not in low:
-                continue
-            jur = detectar_jurisdiccion(low)
-            if not jur:
-                continue
-
-            # Mirar las líneas cercanas para encontrar el turno y el "1º"
-            bloque = " ".join(lineas[i : i + 8])
-            t_idx = detectar_turno(bloque)
-            if t_idx == -1 or datos[jur][t_idx]:
-                continue
-
-            # Buscar estrictamente el 1º premio de 4 cifras (ej: "1º 5076" o "1° 5076")
-            m = re.search(r"1\s*[º°o]\s*(\d{4})\b", bloque)
-            if m:
-                datos[jur][t_idx] = m.group(1)
-
-        # Respaldo directo en celdas "1º" si alguna faltó
-        if not any(any(v for v in datos[j]) for j in JURISDICCIONES):
-            for tr in soup.find_all("tr"):
-                celdas = [c.get_text(" ", strip=True) for c in tr.find_all(["th", "td"], recursive=False)]
-                if len(celdas) < 2:
-                    continue
-                head = celdas[0].lower()
-                if "quiniela" not in head:
-                    continue
-                jur = detectar_jurisdiccion(head)
-                t_idx = detectar_turno(head)
-                if not jur or t_idx == -1 or datos[jur][t_idx]:
-                    continue
-                for c in celdas[1:3]:
-                    m = re.search(r"1\s*[º°o]\s*(\d{4})\b", c)
-                    if m:
-                        datos[jur][t_idx] = m.group(1)
-                        break
-
+        for m in PATRON_RUTA1000.finditer(texto):
+            jur_raw, turno_raw, val = m.group(1).lower(), m.group(2).lower(), m.group(3)
+            jur = next(v for k, v in MAPA_JUR.items() if k in jur_raw)
+            t_idx = next(v for k, v in MAPA_TURNO.items() if k in turno_raw)
+            if val.isdigit() and len(val) == 4 and not datos[jur][t_idx]:
+                datos[jur][t_idx] = val
     except Exception as e:
         print(f"  [ruta1000] Error {fecha_q}: {e}")
     return datos
@@ -194,7 +159,6 @@ def main():
             continue
         indice_filas[(str(f_val).strip(), str(j_val).strip())] = row_idx
 
-    # Re-descargar limpio desde 2026-12-26 hasta hoy para corregir los "2026" y Nocturna mal cargada
     fecha_actual = datetime(2026, 12, 26).date()
     cambios = 0
 
